@@ -16,6 +16,10 @@ const router = createBrowserRouter([
     element: <App />
   },
   {
+    path: "/search",
+    element: <App />
+  },
+  {
     path: "/login",
     element: <LoginPage />
   },

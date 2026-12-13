@@ -47,8 +47,10 @@ const getPostAuthorId = (post) => (
   ?? null
 );
 
-export const Timeline = ({ searchQuery = '' }) => {
+export const Timeline = ({ searchQuery = '', isSearch = false }) => {
   const[posts,setPosts] =useState([])
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const { postVersion, notifyPosted } = usePostModal();
   const { isLoggedIn, token } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,14 +59,34 @@ export const Timeline = ({ searchQuery = '' }) => {
   const [activeFeed, setActiveFeed] = useState('recommended');
 
   useEffect(() => {
+    const controller = new AbortController();
     const init = async () => {
-      const res = await fetch("http://localhost:3000/posts/");  //GET method
-      const data =await res.json();
-      console.log(data)
-      setPosts(data);
+      setIsLoading(true);
+      setLoadError('');
+      try {
+        const res = await fetch("http://localhost:3000/posts/", { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error('Failed to load posts');
+        }
+        const data = await res.json();
+        if (!Array.isArray(data)) {
+          throw new Error('Invalid posts response');
+        }
+        setPosts(data);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error(error);
+          setLoadError('投稿の取得に失敗しました。');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
     }
 
     init();
+    return () => controller.abort();
   },[postVersion])
 
   const handleCreatePost = async ({ content, title }) => {
@@ -106,7 +128,7 @@ export const Timeline = ({ searchQuery = '' }) => {
 
   const hasFollowingMetadata = posts.some((post) => getFollowingState(post) !== null);
   const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
-  const feedPosts = activeFeed === 'following'
+  const feedPosts = !isSearch && activeFeed === 'following'
     ? posts.filter((post) => getFollowingState(post) === true)
     : posts;
   const visiblePosts = normalizedQuery
@@ -123,7 +145,10 @@ export const Timeline = ({ searchQuery = '' }) => {
       })
     : feedPosts;
 
-  const emptyMessage = normalizedQuery
+  const invalidSearch = isSearch && (!searchQuery.trim() || searchQuery.trim().length > 100);
+  const emptyMessage = invalidSearch
+    ? '検索語を1〜100文字で入力してください。'
+    : isSearch
     ? '検索に一致する投稿がありません。'
     : activeFeed === 'following'
     ? hasFollowingMetadata
@@ -133,13 +158,15 @@ export const Timeline = ({ searchQuery = '' }) => {
 
     return(
         <div className="kakoi1">
-          <div className="timeline">timeline</div>
+          <div className="timeline">
+            {isSearch ? <h1 className="search-results-heading">検索結果：{searchQuery.trim()}</h1> : 'timeline'}
+          </div>
 
-          {isLoggedIn ? <PostForm key={formKey} onSubmit={handleCreatePost} /> : null}
-          {isLoggedIn && formError ? <p>{formError}</p> : null}
-          {isLoggedIn && isSubmitting ? <p>送信中...</p> : null}
+          {!isSearch && isLoggedIn ? <PostForm key={formKey} onSubmit={handleCreatePost} /> : null}
+          {!isSearch && isLoggedIn && formError ? <p>{formError}</p> : null}
+          {!isSearch && isLoggedIn && isSubmitting ? <p>送信中...</p> : null}
 
-          <div className="feed-toggle" role="tablist" aria-label="投稿一覧の切り替え">
+          {!isSearch ? <div className="feed-toggle" role="tablist" aria-label="投稿一覧の切り替え">
             {FEED_TABS.map((tab) => {
               const isActive = activeFeed === tab.key;
 
@@ -156,9 +183,12 @@ export const Timeline = ({ searchQuery = '' }) => {
                 </button>
               );
             })}
-          </div>
+          </div> : null}
 
-         {visiblePosts.length > 0 ? visiblePosts.map((post, index) => (
+         {invalidSearch ? <p className="timeline-empty-message">{emptyMessage}</p>
+         : isLoading ? <p className="timeline-empty-message" role="status">読み込み中...</p>
+         : loadError ? <p className="timeline-empty-message" role="alert">{loadError}</p>
+         : visiblePosts.length > 0 ? visiblePosts.map((post, index) => (
           <PostCard 
           key={post.id ?? index}
           id={post.id}

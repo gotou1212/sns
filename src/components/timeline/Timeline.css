@@ -3,6 +3,13 @@
     background-color: white;
 }
 
+.search-results-heading {
+  margin: 0;
+  padding: 16px;
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
 .kakoi1{
     flex-grow: 2;
     border-left:1px solid #d3d1cb;
