@@ -47,7 +47,7 @@ const getPostAuthorId = (post) => (
   ?? null
 );
 
-export const Timeline = () => {
+export const Timeline = ({ searchQuery = '' }) => {
   const[posts,setPosts] =useState([])
   const { postVersion, notifyPosted } = usePostModal();
   const { isLoggedIn, token } = useAuth();
@@ -105,11 +105,27 @@ export const Timeline = () => {
   };
 
   const hasFollowingMetadata = posts.some((post) => getFollowingState(post) !== null);
-  const visiblePosts = activeFeed === 'following'
+  const normalizedQuery = searchQuery.trim().toLocaleLowerCase();
+  const feedPosts = activeFeed === 'following'
     ? posts.filter((post) => getFollowingState(post) === true)
     : posts;
+  const visiblePosts = normalizedQuery
+    ? feedPosts.filter((post) => {
+        const authorName = getPostAuthorName(post).toLocaleLowerCase();
+        const content = typeof post?.content === 'string'
+          ? post.content.toLocaleLowerCase()
+          : '';
+        const postId = post?.id == null ? '' : String(post.id);
 
-  const emptyMessage = activeFeed === 'following'
+        return authorName.includes(normalizedQuery)
+          || content.includes(normalizedQuery)
+          || postId.includes(normalizedQuery);
+      })
+    : feedPosts;
+
+  const emptyMessage = normalizedQuery
+    ? '検索に一致する投稿がありません。'
+    : activeFeed === 'following'
     ? hasFollowingMetadata
       ? 'フォロー中のユーザーの投稿はまだありません。'
       : 'フォロー中タブの判定に必要なユーザー情報が投稿データにまだ含まれていません。'

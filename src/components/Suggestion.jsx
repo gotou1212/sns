@@ -1,9 +1,16 @@
 import './Suggestion.css'
 
-export const Suggestion = () => {
+export const Suggestion = ({ searchQuery, onSearchChange }) => {
     return(
         <div className="suggestion">
-            <input type="text"  className="kennsaku" placeholder="検索"/>   
+            <input
+                type="search"
+                className="kennsaku"
+                placeholder="検索"
+                value={searchQuery}
+                onChange={(event) => onSearchChange(event.target.value)}
+                aria-label="投稿とユーザー名を検索"
+            />
             <div className="kounyuu">
                 <h1 className="hutomozi">プレミアムにサブスクライブ</h1>
                 <h3 classname="kae">買え買え変え買え買え買え買え買え買え買え買え</h3>
